@@ -77,6 +77,8 @@ const scoreOptions = [
   { value: 250, label: '250+' },
 ]
 
+const initialMinScores = Object.fromEntries(views.map(item => [item.id, 0]))
+
 function readFavorites() {
   try {
     return JSON.parse(localStorage.getItem(FAVORITES_KEY) || '[]')
@@ -225,7 +227,7 @@ function distributePostsIntoColumns(posts, columnCount) {
 function App() {
   const [view, setView] = useState('latest')
   const [aspect, setAspect] = useState('all')
-  const [minScore, setMinScore] = useState(0)
+  const [minScores, setMinScores] = useState(initialMinScores)
   const [query, setQuery] = useState('')
   const [activeQuery, setActiveQuery] = useState('')
   const [postBatches, setPostBatches] = useState([])
@@ -260,6 +262,10 @@ function App() {
   const [masonryColumnCount, setMasonryColumnCount] = useState(getMasonryColumnCount)
   const sentinelRef = useRef(null)
   const requestGenerationRef = useRef(0)
+  const minScore = minScores[view] ?? 0
+  const setMinScore = value => {
+    setMinScores(current => ({ ...current, [view]: value }))
+  }
 
   useEffect(() => {
     const updateColumnCount = () => setMasonryColumnCount(getMasonryColumnCount())
