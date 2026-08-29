@@ -37,7 +37,6 @@ const LAYOUT_KEY = 'konaview:layout'
 const SEEN_HISTORY_LIMIT = 20_000
 const LOADING_FEEDBACK_DELAY = 300
 const INITIAL_VISIBLE_POST_TARGET = 12
-const AUTO_FILL_PAGE_CHUNK = 12
 const MAX_POST_PAGE = 1000
 
 const views = [
@@ -241,7 +240,6 @@ function App() {
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [seenFilterBaseline, setSeenFilterBaseline] = useState(readSeen)
   const [page, setPage] = useState(1)
-  const [autoFillPageLimit, setAutoFillPageLimit] = useState(AUTO_FILL_PAGE_CHUNK)
   // The first request starts in an effect, so treat the initial render as
   // pending to avoid briefly showing the empty state before that effect runs.
   const [loading, setLoading] = useState(true)
@@ -337,7 +335,6 @@ function App() {
     }
     setSeenFilterBaseline(seenIds)
     setPage(1)
-    setAutoFillPageLimit(AUTO_FILL_PAGE_CHUNK)
     setHasMore(true)
     fetchPosts(1, true)
     // Refresh the seen snapshot only when the list context changes. Newly seen
@@ -433,18 +430,11 @@ function App() {
     && hideSeen
     && visiblePosts.length < INITIAL_VISIBLE_POST_TARGET
     && hasMore
-    && page < autoFillPageLimit
+    && page < MAX_POST_PAGE
   const loadingFeedbackPending = loading || shouldAutoFillUnseen
   const searchingPastSeen = hideSeen
     && hiddenSeenCount > 0
     && visiblePosts.length < INITIAL_VISIBLE_POST_TARGET
-  const unseenSearchPaused = view !== 'favorites'
-    && view !== 'tags'
-    && hideSeen
-    && visiblePosts.length === 0
-    && hasMore
-    && page >= autoFillPageLimit
-    && page < MAX_POST_PAGE
   const galleryColumnCount = layout === 'single' ? 1 : masonryColumnCount
   const masonryColumns = useMemo(
     () => distributePostsIntoColumns(visiblePosts, galleryColumnCount),
@@ -511,10 +501,6 @@ function App() {
   const toggleHideSeen = () => {
     if (!hideSeen) setSeenFilterBaseline(seenIds)
     setHideSeen(current => !current)
-  }
-
-  const continueUnseenSearch = () => {
-    setAutoFillPageLimit(current => Math.min(current + AUTO_FILL_PAGE_CHUNK, MAX_POST_PAGE))
   }
 
   useEffect(() => {
@@ -1051,33 +1037,30 @@ function App() {
         {view !== 'tags' && !loadingFeedbackPending && !error && visiblePosts.length === 0 && (
           <div className="state-card">
             <Grid2X2 size={24} />
-            <h2>{minScore > 0
+            <h2>{hideSeen && hiddenSeenCount > 0
+              ? 'No unseen wallpapers found'
+              : minScore > 0
               ? `No wallpapers score ${minScore}+`
               : view === 'favorites'
               ? 'Your collection starts here'
-              : unseenSearchPaused
-                ? 'No unseen wallpapers nearby'
               : hiddenSeenCount > 0
                 ? "You're all caught up"
                 : view === 'popular'
                   ? 'No Safe wallpapers in this period'
                   : 'No wallpapers found'}</h2>
-            <p>{minScore > 0
+            <p>{hideSeen && hiddenSeenCount > 0
+              ? `Searched ${page} pages; ${hiddenSeenCount} matching wallpapers are already in your seen history.`
+              : minScore > 0
               ? 'Try a lower score threshold.'
               : view === 'favorites'
               ? 'Tap the heart on any wallpaper to keep it close.'
-              : unseenSearchPaused
-                ? `The first ${page} pages are already in your seen history.`
               : hiddenSeenCount > 0
                 ? `${hiddenSeenCount} seen ${hiddenSeenCount === 1 ? 'wallpaper is' : 'wallpapers are'} hidden.`
                 : view === 'popular'
                   ? "Konachan's official rolling list has no Safe-rated results for this window."
                   : 'Try a different tag or image format.'}</p>
-            {(unseenSearchPaused || (view !== 'favorites' && hiddenSeenCount > 0) || (minScore > 0 && hiddenSeenCount === 0)) && (
+            {((view !== 'favorites' && hiddenSeenCount > 0) || (minScore > 0 && hiddenSeenCount === 0)) && (
               <div className="state-actions">
-                {unseenSearchPaused && (
-                  <button type="button" onClick={continueUnseenSearch}>Continue searching</button>
-                )}
                 {view !== 'favorites' && hiddenSeenCount > 0 && (
                   <button type="button" onClick={() => setHideSeen(false)}>Show seen</button>
                 )}
