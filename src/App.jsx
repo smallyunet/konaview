@@ -395,11 +395,6 @@ function App() {
     localStorage.setItem(LAYOUT_KEY, layout)
   }, [layout])
 
-  useEffect(() => {
-    document.documentElement.classList.toggle('single-column-snap', layout === 'single' && view !== 'tags')
-    return () => document.documentElement.classList.remove('single-column-snap')
-  }, [layout, view])
-
   const sourcePosts = useMemo(
     () => view === 'favorites' ? favorites : postBatches.flat(),
     [favorites, postBatches, view],
@@ -995,49 +990,42 @@ function App() {
                     <article
                       className={`wallpaper-card ${seenSet.has(post.id) ? 'seen' : ''}`}
                       key={post.id}
-                      style={layout === 'single' ? {
-                        '--image-aspect': (post.sampleWidth || post.width) > 0 && (post.sampleHeight || post.height) > 0
-                          ? (post.sampleWidth || post.width) / (post.sampleHeight || post.height)
-                          : 1,
-                      } : undefined}
                       onMouseEnter={positionHoverPreview}
                       onMouseLeave={() => markSeen(post.id)}
                     >
-                      <div className="wallpaper-frame">
-                        <button
-                          type="button"
-                          className="image-button"
-                          onClick={() => openViewer(post.id)}
-                          aria-label={`Open wallpaper ${post.id}${seenSet.has(post.id) ? ', seen' : ''}`}
-                        >
-                          <img
-                            src={post.sampleUrl || post.previewUrl}
-                            alt={post.displayTags.slice(0, 4).join(', ')}
-                            width={post.sampleWidth || post.width}
-                            height={post.sampleHeight || post.height}
-                            loading="lazy"
-                          />
-                          {seenSet.has(post.id) && <span className="seen-badge"><Eye size={13} aria-hidden="true" /> Seen</span>}
-                          {showCardDetails && (
-                            <>
-                              <span className="card-scrim"></span>
-                              <span className="resolution">{post.width} × {post.height}</span>
-                              <span className="card-copy">
-                                <strong>{post.displayTags.slice(0, 2).join(' · ') || `Post ${post.id}`}</strong>
-                                <small>{post.score} score</small>
-                              </span>
-                            </>
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          className={`favorite-button ${favorites.some(item => item.id === post.id) ? 'saved' : ''}`}
-                          onClick={() => toggleFavorite(post)}
-                          aria-label={favorites.some(item => item.id === post.id) ? 'Remove from favorites' : 'Save to favorites'}
-                        >
-                          <Heart size={17} fill="currentColor" />
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        className="image-button"
+                        onClick={() => openViewer(post.id)}
+                        aria-label={`Open wallpaper ${post.id}${seenSet.has(post.id) ? ', seen' : ''}`}
+                      >
+                        <img
+                          src={post.sampleUrl || post.previewUrl}
+                          alt={post.displayTags.slice(0, 4).join(', ')}
+                          width={post.sampleWidth || post.width}
+                          height={post.sampleHeight || post.height}
+                          loading="lazy"
+                        />
+                        {seenSet.has(post.id) && <span className="seen-badge"><Eye size={13} aria-hidden="true" /> Seen</span>}
+                        {showCardDetails && (
+                          <>
+                            <span className="card-scrim"></span>
+                            <span className="resolution">{post.width} × {post.height}</span>
+                            <span className="card-copy">
+                              <strong>{post.displayTags.slice(0, 2).join(' · ') || `Post ${post.id}`}</strong>
+                              <small>{post.score} score</small>
+                            </span>
+                          </>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        className={`favorite-button ${favorites.some(item => item.id === post.id) ? 'saved' : ''}`}
+                        onClick={() => toggleFavorite(post)}
+                        aria-label={favorites.some(item => item.id === post.id) ? 'Remove from favorites' : 'Save to favorites'}
+                      >
+                        <Heart size={17} fill="currentColor" />
+                      </button>
                     </article>
                   ))}
                 </div>

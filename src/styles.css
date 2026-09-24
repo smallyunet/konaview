@@ -20,11 +20,6 @@
 
 html { scroll-behavior: smooth; }
 
-html.single-column-snap {
-  scroll-snap-type: y proximity;
-  scroll-padding-top: 72px;
-}
-
 body {
   margin: 0;
   min-width: 320px;
@@ -504,41 +499,6 @@ main {
   width: min(100%, 960px);
   margin-inline: auto;
   grid-template-columns: minmax(0, 1fr);
-  --single-image-height: max(200px, calc(100dvh - 160px));
-}
-
-.single-column .masonry-column { gap: 0; }
-
-.single-column .wallpaper-card {
-  min-height: max(260px, calc(100dvh - 72px));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: visible;
-  background: transparent;
-  scroll-snap-align: center;
-  scroll-snap-stop: always;
-}
-
-.wallpaper-frame { display: contents; }
-
-.single-column .wallpaper-frame {
-  position: relative;
-  display: block;
-  width: min(100%, calc(var(--single-image-height) * var(--image-aspect)));
-}
-
-.single-column .image-button {
-  overflow: hidden;
-  border-radius: 16px;
-  background: var(--surface);
-}
-
-.single-column .image-button img {
-  width: 100%;
-  max-height: var(--single-image-height);
-  min-height: 0;
-  object-fit: contain;
 }
 
 .masonry-column {
@@ -883,9 +843,6 @@ footer {
 }
 
 @media (max-width: 760px) {
-  html.single-column-snap { scroll-padding-top: 116px; }
-  .masonry.single-column { --single-image-height: max(200px, calc(100dvh - 200px)); }
-  .single-column .wallpaper-card { min-height: max(260px, calc(100dvh - 116px)); }
   .topbar { min-height: auto; padding: 12px 16px; grid-template-columns: 1fr auto; gap: 12px; }
   .topbar { padding-top: max(12px, env(safe-area-inset-top)); }
   .brand { font-size: 16px; }
@@ -924,7 +881,6 @@ footer {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html.single-column-snap { scroll-snap-type: none; }
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
   .hover-preview-enabled .wallpaper-card:hover { transform: none; box-shadow: none; }
 }
