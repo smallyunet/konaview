@@ -530,14 +530,13 @@ main {
   .hover-preview-enabled .wallpaper-card {
     transform: translateZ(0);
     transform-origin: var(--hover-preview-origin, center center);
-    transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 220ms ease;
+    transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 160ms ease;
   }
 
   .hover-preview-enabled .wallpaper-card:hover {
     z-index: 4;
     transform: scale(1.52);
     box-shadow: 0 26px 70px rgba(0, 0, 0, 0.58);
-    transition-delay: 160ms;
   }
 
   .single-column-layout.hover-preview-enabled .wallpaper-card:hover {
