@@ -244,6 +244,8 @@ function App() {
   // pending to avoid briefly showing the empty state before that effect runs.
   const [loading, setLoading] = useState(true)
   const [showLoadingFeedback, setShowLoadingFeedback] = useState(false)
+  const [unseenSearchTarget, setUnseenSearchTarget] = useState(INITIAL_VISIBLE_POST_TARGET)
+  const [manualRefreshRequested, setManualRefreshRequested] = useState(false)
   const [hasMore, setHasMore] = useState(true)
   const [error, setError] = useState('')
   const [selectedId, setSelectedId] = useState(null)
@@ -288,6 +290,7 @@ function App() {
     const generation = replace ? requestGenerationRef.current + 1 : requestGenerationRef.current
     if (replace) {
       requestGenerationRef.current = generation
+      setUnseenSearchTarget(INITIAL_VISIBLE_POST_TARGET)
       setPostBatches([])
       setHasMore(true)
     }
@@ -428,13 +431,13 @@ function App() {
     && view !== 'tags'
     && !error
     && hideSeen
-    && visiblePosts.length < INITIAL_VISIBLE_POST_TARGET
+    && visiblePosts.length < unseenSearchTarget
     && hasMore
     && page < MAX_POST_PAGE
   const loadingFeedbackPending = loading || shouldAutoFillUnseen
   const searchingPastSeen = hideSeen
     && hiddenSeenCount > 0
-    && visiblePosts.length < INITIAL_VISIBLE_POST_TARGET
+    && visiblePosts.length < unseenSearchTarget
   const galleryColumnCount = layout === 'single' ? 1 : masonryColumnCount
   const masonryColumns = useMemo(
     () => distributePostsIntoColumns(visiblePosts, galleryColumnCount),
@@ -458,6 +461,12 @@ function App() {
   }, [loadingFeedbackPending])
 
   useEffect(() => {
+    if (!loadingFeedbackPending && !rankedTagsLoading) {
+      setManualRefreshRequested(false)
+    }
+  }, [loadingFeedbackPending, rankedTagsLoading])
+
+  useEffect(() => {
     if (loading || !shouldAutoFillUnseen) return
     const nextPage = page + 1
     setPage(nextPage)
@@ -478,6 +487,9 @@ function App() {
     ) return
     const observer = new IntersectionObserver(entries => {
       if (!entries[0].isIntersecting) return
+      // Keep one search active across pages containing only seen wallpapers.
+      // End it when at least one new wallpaper arrives, or pagination stops.
+      setUnseenSearchTarget(Math.max(INITIAL_VISIBLE_POST_TARGET, visiblePosts.length + 1))
       const nextPage = page + 1
       setPage(nextPage)
       fetchPosts(nextPage)
@@ -608,6 +620,7 @@ function App() {
   }
 
   const refreshCurrentView = () => {
+    if (view !== 'favorites') setManualRefreshRequested(true)
     scrollToPageTop(false)
     if (view === 'random') {
       setRandomKey(current => current + 1)
@@ -628,8 +641,8 @@ function App() {
     fetchPosts(1, true)
   }
 
-  const refreshPending = view === 'tags' ? rankedTagsLoading : view !== 'favorites' && loading
-  const refreshing = view === 'tags' ? rankedTagsLoading : refreshPending && showLoadingFeedback
+  const refreshPending = manualRefreshRequested || (view === 'tags' && rankedTagsLoading)
+  const refreshing = manualRefreshRequested && (view === 'tags' || showLoadingFeedback)
 
   const toggleFullscreen = async () => {
     if (!fullscreenSupported) return
@@ -1085,9 +1098,17 @@ function App() {
           </section>
         )}
 
-        {view !== 'tags' && loadingFeedbackPending && showLoadingFeedback && visiblePosts.length > 0 && (
-          <div className="loading-row" role="status">
-            <span className="spinner"></span> {searchingPastSeen ? 'Searching past seen wallpapers…' : 'Loading more artwork…'}
+        {view !== 'tags' && view !== 'favorites' && !error && visiblePosts.length > 0 && (
+          <div className="loading-row">
+            <div
+              className={`loading-row-content ${loadingFeedbackPending && showLoadingFeedback ? 'visible' : ''}`}
+              role="status"
+              aria-hidden={!loadingFeedbackPending || !showLoadingFeedback}
+            >
+              {loadingFeedbackPending && showLoadingFeedback && (
+                <><span className="spinner" aria-hidden="true"></span> {searchingPastSeen ? 'Searching past seen wallpapers…' : 'Loading more artwork…'}</>
+              )}
+            </div>
           </div>
         )}
         <div ref={sentinelRef} className="sentinel" aria-hidden="true"></div>

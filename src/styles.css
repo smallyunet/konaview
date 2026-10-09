@@ -665,9 +665,19 @@ main {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
   color: var(--text-muted);
 }
+
+.loading-row-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+
+.loading-row-content.visible { opacity: 1; }
 
 .skeleton-grid {
   padding-top: 30px;
