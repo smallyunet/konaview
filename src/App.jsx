@@ -193,10 +193,17 @@ function tagTypeLabel(type) {
 
 function getMasonryColumnCount() {
   if (typeof window === 'undefined') return 4
-  if (window.innerWidth <= 420) return 1
-  if (window.innerWidth <= 760) return 2
-  if (window.innerWidth <= 1120) return 3
+  if (window.matchMedia('(max-width: 420px)').matches) return 1
+  if (window.matchMedia('(width < 960px)').matches) return 2
+  if (window.matchMedia('(width < 1440px)').matches) return 3
   return 4
+}
+
+function getWallpaperAspect(post) {
+  const hasSampleDimensions = post.sampleWidth > 0 && post.sampleHeight > 0
+  const width = hasSampleDimensions ? post.sampleWidth : post.width
+  const height = hasSampleDimensions ? post.sampleHeight : post.height
+  return width > 0 && height > 0 ? width / height : 1
 }
 
 function distributePostsIntoColumns(posts, columnCount) {
@@ -209,15 +216,10 @@ function distributePostsIntoColumns(posts, columnCount) {
       if (columnHeights[index] < columnHeights[shortestColumn]) shortestColumn = index
     }
 
-    const hasSampleDimensions = post.sampleWidth > 0 && post.sampleHeight > 0
-    const width = hasSampleDimensions ? post.sampleWidth : post.width
-    const height = hasSampleDimensions ? post.sampleHeight : post.height
-    const aspectHeight = width > 0 && height > 0 ? height / width : 1
-
     columns[shortestColumn].push(post)
     // The normalized gap keeps columns balanced without measuring the DOM. Since
     // posts are processed in order, appending a new batch never moves old cards.
-    columnHeights[shortestColumn] += aspectHeight + 0.05
+    columnHeights[shortestColumn] += 1 / getWallpaperAspect(post) + 0.05
   })
 
   return columns
@@ -754,7 +756,7 @@ function App() {
           >
             <RefreshCw size={17} aria-hidden="true" />
           </button>
-          <a className="source-link" href="https://konachan.net" target="_blank" rel="noreferrer">
+          <a className="source-link" href="https://konachan.net" target="_blank" rel="noreferrer" aria-label="Konachan">
             Konachan <ExternalLink size={14} />
           </a>
         </div>
@@ -865,6 +867,7 @@ function App() {
               <button
                 type="button"
                 className={`preference-toggle hover-preview-toggle ${hoverPreview ? 'active' : ''}`}
+                aria-label="Hover zoom"
                 aria-pressed={hoverPreview}
                 onClick={() => setHoverPreview(current => !current)}
                 title={`${hoverPreview ? 'Disable' : 'Enable'} enlarged previews on hover`}
@@ -877,9 +880,10 @@ function App() {
               <button
                 type="button"
                 className={`preference-toggle card-details-toggle ${showCardDetails ? 'active' : ''}`}
+                aria-label="Card details"
                 aria-pressed={showCardDetails}
                 onClick={() => setShowCardDetails(current => !current)}
-                title={`${showCardDetails ? 'Hide' : 'Show'} image details on hover`}
+                title={`${showCardDetails ? 'Hide' : 'Show'} image details`}
               >
                 <Info size={16} aria-hidden="true" />
                 <span className="hover-preference-label">Card details</span>
@@ -889,6 +893,7 @@ function App() {
               <button
                 type="button"
                 className={`preference-toggle layout-toggle ${layout === 'single' ? 'active' : ''}`}
+                aria-label="Single column"
                 aria-pressed={layout === 'single'}
                 onClick={() => setLayout(current => current === 'single' ? 'grid' : 'single')}
                 title={`Switch to ${layout === 'single' ? 'grid' : 'single-column'} layout`}
@@ -1003,8 +1008,13 @@ function App() {
                     <article
                       className={`wallpaper-card ${seenSet.has(post.id) ? 'seen' : ''}`}
                       key={post.id}
-                      onMouseEnter={positionHoverPreview}
-                      onMouseLeave={() => markSeen(post.id)}
+                      style={layout === 'single' ? { '--wallpaper-aspect': getWallpaperAspect(post) } : undefined}
+                      onPointerEnter={event => {
+                        if (event.pointerType !== 'touch') positionHoverPreview(event)
+                      }}
+                      onPointerLeave={event => {
+                        if (event.pointerType !== 'touch') markSeen(post.id)
+                      }}
                     >
                       <button
                         type="button"
@@ -1088,6 +1098,7 @@ function App() {
         {view !== 'tags' && loadingFeedbackPending && visiblePosts.length === 0 && (
           <section
             className={`skeleton-grid ${layout === 'single' ? 'single-column' : ''} ${aspect} ${showLoadingFeedback ? 'visible' : ''}`}
+            style={{ '--masonry-column-count': galleryColumnCount }}
             aria-label={showLoadingFeedback
               ? searchingPastSeen ? 'Searching past seen wallpapers' : `Loading ${aspect} wallpapers`
               : undefined}
