@@ -35,7 +35,6 @@ const HOVER_PREVIEW_KEY = 'konaview:hover-preview'
 const CARD_DETAILS_KEY = 'konaview:card-details'
 const LAYOUT_KEY = 'konaview:layout'
 const SEEN_HISTORY_LIMIT = 20_000
-const SEEN_VISIBILITY_THRESHOLD = 0.01
 const LOADING_FEEDBACK_DELAY = 300
 const INITIAL_VISIBLE_POST_TARGET = 12
 const MAX_POST_PAGE = 1000
@@ -264,6 +263,7 @@ function App() {
   const [activeSuggestion, setActiveSuggestion] = useState(-1)
   const [masonryColumnCount, setMasonryColumnCount] = useState(getMasonryColumnCount)
   const galleryRef = useRef(null)
+  const enteredGalleryImages = useRef(new WeakMap())
   const sentinelRef = useRef(null)
   const requestGenerationRef = useRef(0)
   const minScore = minScores[view] ?? 0
@@ -515,19 +515,34 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (!observeGallery) return
+    if (!observeGallery) {
+      enteredGalleryImages.current = new WeakMap()
+      return
+    }
     const gallery = galleryRef.current
     const unseenImage = '.wallpaper-card:not(.seen) img[data-post-id]'
     const observer = new IntersectionObserver(entries => {
       if (document.visibilityState !== 'visible') return
       const postIds = new Set()
+      const scrollY = window.scrollY
+      const enteredImages = enteredGalleryImages.current
       for (const entry of entries) {
-        if (!entry.isIntersecting || entry.intersectionRatio < SEEN_VISIBILITY_THRESHOLD) continue
-        postIds.add(Number(entry.target.dataset.postId))
-        observer.unobserve(entry.target)
+        const image = entry.target
+        const entryScrollY = enteredImages.get(image)
+        const passedViewport = entry.rootBounds && entry.boundingClientRect.bottom <= entry.rootBounds.top
+        if (entry.isIntersecting && !passedViewport) {
+          if (entryScrollY === undefined) enteredImages.set(image, scrollY)
+          continue
+        }
+
+        enteredImages.delete(image)
+        if (passedViewport && entryScrollY !== undefined && scrollY > entryScrollY) {
+          postIds.add(Number(image.dataset.postId))
+          observer.unobserve(image)
+        }
       }
       if (postIds.size > 0) markSeen(...postIds)
-    }, { threshold: SEEN_VISIBILITY_THRESHOLD })
+    })
 
     const handleImageLoad = event => {
       if (document.visibilityState === 'visible' && event.target.matches(unseenImage)) {
@@ -542,13 +557,17 @@ function App() {
         if (image.complete && image.naturalWidth > 0) observer.observe(image)
       }
     }
+    const handleVisibilityChange = () => {
+      enteredGalleryImages.current = new WeakMap()
+      updateObservedImages()
+    }
 
     gallery.addEventListener('load', handleImageLoad, true)
-    document.addEventListener('visibilitychange', updateObservedImages)
+    document.addEventListener('visibilitychange', handleVisibilityChange)
     updateObservedImages()
     return () => {
       gallery.removeEventListener('load', handleImageLoad, true)
-      document.removeEventListener('visibilitychange', updateObservedImages)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
       observer.disconnect()
       observer.takeRecords()
     }
