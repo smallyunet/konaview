@@ -35,6 +35,7 @@ const HOVER_PREVIEW_KEY = 'konaview:hover-preview'
 const CARD_DETAILS_KEY = 'konaview:card-details'
 const LAYOUT_KEY = 'konaview:layout'
 const SEEN_HISTORY_LIMIT = 20_000
+const SEEN_VISIBILITY_THRESHOLD = 0.01
 const LOADING_FEEDBACK_DELAY = 300
 const INITIAL_VISIBLE_POST_TARGET = 12
 const MAX_POST_PAGE = 1000
@@ -262,6 +263,7 @@ function App() {
   const [suggestionsOpen, setSuggestionsOpen] = useState(false)
   const [activeSuggestion, setActiveSuggestion] = useState(-1)
   const [masonryColumnCount, setMasonryColumnCount] = useState(getMasonryColumnCount)
+  const galleryRef = useRef(null)
   const sentinelRef = useRef(null)
   const requestGenerationRef = useRef(0)
   const minScore = minScores[view] ?? 0
@@ -448,6 +450,8 @@ function App() {
 
   const selectedIndex = visiblePosts.findIndex(post => post.id === selectedId)
   const selectedPost = selectedIndex >= 0 ? visiblePosts[selectedIndex] : null
+  const showGallery = view !== 'tags' && !error && visiblePosts.length > 0
+  const observeGallery = showGallery && !selectedPost
 
   useEffect(() => {
     if (!loadingFeedbackPending) {
@@ -502,11 +506,53 @@ function App() {
 
   const openViewer = postId => setSelectedId(postId)
 
-  const markSeen = useCallback(postId => {
-    setSeenIds(current => current.includes(postId)
-      ? current
-      : [postId, ...current].slice(0, SEEN_HISTORY_LIMIT))
+  const markSeen = useCallback((...postIds) => {
+    setSeenIds(current => {
+      const seen = new Set(current)
+      const added = postIds.filter(id => !seen.has(id))
+      return added.length > 0 ? [...added, ...current].slice(0, SEEN_HISTORY_LIMIT) : current
+    })
   }, [])
+
+  useEffect(() => {
+    if (!observeGallery) return
+    const gallery = galleryRef.current
+    const unseenImage = '.wallpaper-card:not(.seen) img[data-post-id]'
+    const observer = new IntersectionObserver(entries => {
+      if (document.visibilityState !== 'visible') return
+      const postIds = new Set()
+      for (const entry of entries) {
+        if (!entry.isIntersecting || entry.intersectionRatio < SEEN_VISIBILITY_THRESHOLD) continue
+        postIds.add(Number(entry.target.dataset.postId))
+        observer.unobserve(entry.target)
+      }
+      if (postIds.size > 0) markSeen(...postIds)
+    }, { threshold: SEEN_VISIBILITY_THRESHOLD })
+
+    const handleImageLoad = event => {
+      if (document.visibilityState === 'visible' && event.target.matches(unseenImage)) {
+        observer.observe(event.target)
+      }
+    }
+    const updateObservedImages = () => {
+      observer.disconnect()
+      observer.takeRecords()
+      if (document.visibilityState !== 'visible') return
+      for (const image of gallery.querySelectorAll(unseenImage)) {
+        if (image.complete && image.naturalWidth > 0) observer.observe(image)
+      }
+    }
+
+    gallery.addEventListener('load', handleImageLoad, true)
+    document.addEventListener('visibilitychange', updateObservedImages)
+    updateObservedImages()
+    return () => {
+      gallery.removeEventListener('load', handleImageLoad, true)
+      document.removeEventListener('visibilitychange', updateObservedImages)
+      observer.disconnect()
+      observer.takeRecords()
+    }
+  }, [markSeen, masonryColumns, observeGallery])
 
   const closeViewer = useCallback(() => {
     setSelectedId(null)
@@ -995,8 +1041,8 @@ function App() {
           </div>
         )}
 
-        {view !== 'tags' && !error && visiblePosts.length > 0 && (
-          <div className={`gallery-batches ${layout === 'single' ? 'single-column-layout' : ''} ${hoverPreview ? 'hover-preview-enabled' : ''} ${showCardDetails ? 'card-details-enabled' : ''}`} aria-live="polite" aria-label="Wallpaper gallery">
+        {showGallery && (
+          <div ref={galleryRef} className={`gallery-batches ${layout === 'single' ? 'single-column-layout' : ''} ${hoverPreview ? 'hover-preview-enabled' : ''} ${showCardDetails ? 'card-details-enabled' : ''}`} aria-live="polite" aria-label="Wallpaper gallery">
             <section
               className={`masonry ${layout === 'single' ? 'single-column' : ''}`}
               style={{ '--masonry-column-count': galleryColumnCount }}
@@ -1012,9 +1058,6 @@ function App() {
                       onPointerEnter={event => {
                         if (event.pointerType !== 'touch') positionHoverPreview(event)
                       }}
-                      onPointerLeave={event => {
-                        if (event.pointerType !== 'touch') markSeen(post.id)
-                      }}
                     >
                       <button
                         type="button"
@@ -1023,6 +1066,7 @@ function App() {
                         aria-label={`Open wallpaper ${post.id}${seenSet.has(post.id) ? ', seen' : ''}`}
                       >
                         <img
+                          data-post-id={post.id}
                           src={post.sampleUrl || post.previewUrl}
                           alt={post.displayTags.slice(0, 4).join(', ')}
                           width={post.sampleWidth || post.width}
