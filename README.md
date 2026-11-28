@@ -9,8 +9,7 @@ A modern, focused browsing experience for high-resolution anime wallpapers from 
 - Daily, weekly, and monthly trending tags
 - All-time top tags by catalog usage
 - Tag search, minimum-score filtering, and aspect-ratio filters
-- Keyboard-friendly immersive viewer
-- Device-local favorites
+- Direct links to original wallpapers, with automatic device-local favorites
 - Automatic device-local seen history
 - A constrained Cloudflare Worker API proxy
 - Automatic GitHub Pages deployment

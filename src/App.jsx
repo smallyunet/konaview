@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ArrowDownToLine,
   ArrowUp,
-  ChevronLeft,
   ChevronRight,
   Clock3,
   ExternalLink,
@@ -160,30 +158,6 @@ function positionHoverPreview(event) {
   card.style.setProperty('--hover-preview-origin', origin)
 }
 
-function formatBytes(value) {
-  const bytes = Number(value)
-  if (!Number.isFinite(bytes) || bytes <= 0) return 'Unknown'
-  const units = ['B', 'KB', 'MB', 'GB']
-  const unitIndex = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1)
-  const amount = bytes / (1024 ** unitIndex)
-  return `${amount.toFixed(amount >= 10 || unitIndex === 0 ? 0 : 1)} ${units[unitIndex]}`
-}
-
-function formatDate(value) {
-  if (!value) return 'Unknown'
-  const date = new Date(value)
-  if (!Number.isFinite(date.getTime())) return 'Unknown'
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date)
-}
-
-function sourceLabel(value) {
-  try {
-    return new URL(value).hostname.replace(/^www\./, '')
-  } catch {
-    return 'Original source'
-  }
-}
-
 function tagTypeLabel(type) {
   if (type === 1) return 'Artist'
   if (type === 3) return 'Series'
@@ -250,7 +224,6 @@ function App() {
   const [manualRefreshRequested, setManualRefreshRequested] = useState(false)
   const [hasMore, setHasMore] = useState(true)
   const [error, setError] = useState('')
-  const [selectedId, setSelectedId] = useState(null)
   const [randomKey, setRandomKey] = useState(0)
   const [popularPeriod, setPopularPeriod] = useState('1w')
   const [tagRankingMode, setTagRankingMode] = useState('trending')
@@ -448,10 +421,7 @@ function App() {
     [galleryColumnCount, visiblePosts],
   )
 
-  const selectedIndex = visiblePosts.findIndex(post => post.id === selectedId)
-  const selectedPost = selectedIndex >= 0 ? visiblePosts[selectedIndex] : null
   const showGallery = view !== 'tags' && !error && visiblePosts.length > 0
-  const observeGallery = showGallery && !selectedPost
 
   useEffect(() => {
     if (!loadingFeedbackPending) {
@@ -504,8 +474,6 @@ function App() {
     return () => observer.disconnect()
   }, [error, fetchPosts, hasMore, loading, page, shouldAutoFillUnseen, view, visiblePosts.length])
 
-  const openViewer = postId => setSelectedId(postId)
-
   const markSeen = useCallback((...postIds) => {
     setSeenIds(current => {
       const seen = new Set(current)
@@ -515,7 +483,7 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (!observeGallery) {
+    if (!showGallery) {
       enteredGalleryImages.current = new WeakMap()
       return
     }
@@ -571,11 +539,7 @@ function App() {
       observer.disconnect()
       observer.takeRecords()
     }
-  }, [markSeen, masonryColumns, observeGallery])
-
-  const closeViewer = useCallback(() => {
-    setSelectedId(null)
-  }, [])
+  }, [markSeen, masonryColumns, showGallery])
 
   const toggleHideSeen = () => {
     if (!hideSeen) setSeenFilterBaseline(seenIds)
@@ -608,29 +572,6 @@ function App() {
       controller.abort()
     }
   }, [query])
-
-  useEffect(() => {
-    if (selectedPost) markSeen(selectedPost.id)
-  }, [markSeen, selectedPost])
-
-  useEffect(() => {
-    if (!selectedPost) return
-    const handleKey = event => {
-      if (event.key === 'Escape') closeViewer()
-      if (event.key === 'ArrowLeft' && selectedIndex > 0) {
-        setSelectedId(visiblePosts[selectedIndex - 1].id)
-      }
-      if (event.key === 'ArrowRight' && selectedIndex < visiblePosts.length - 1) {
-        setSelectedId(visiblePosts[selectedIndex + 1].id)
-      }
-    }
-    window.addEventListener('keydown', handleKey)
-    document.body.classList.add('modal-open')
-    return () => {
-      window.removeEventListener('keydown', handleKey)
-      document.body.classList.remove('modal-open')
-    }
-  }, [closeViewer, selectedIndex, selectedPost, visiblePosts])
 
   const toggleFavorite = post => {
     setFavorites(current => current.some(item => item.id === post.id)
@@ -1078,11 +1019,16 @@ function App() {
                         if (event.pointerType !== 'touch') positionHoverPreview(event)
                       }}
                     >
-                      <button
-                        type="button"
-                        className="image-button"
-                        onClick={() => openViewer(post.id)}
-                        aria-label={`Open wallpaper ${post.id}${seenSet.has(post.id) ? ', seen' : ''}`}
+                      <a
+                        className="wallpaper-link"
+                        href={post.fileUrl || post.postUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={() => saveFavorite(post)}
+                        onAuxClick={event => {
+                          if (event.button === 1) saveFavorite(post)
+                        }}
+                        aria-label={`Open ${post.fileUrl ? 'original' : 'Konachan post for'} wallpaper ${post.id} in a new tab${seenSet.has(post.id) ? ', seen' : ''}`}
                       >
                         <img
                           data-post-id={post.id}
@@ -1103,7 +1049,7 @@ function App() {
                             </span>
                           </>
                         )}
-                      </button>
+                      </a>
                       <button
                         type="button"
                         className={`favorite-button ${favorites.some(item => item.id === post.id) ? 'saved' : ''}`}
@@ -1139,7 +1085,7 @@ function App() {
               : minScore > 0
               ? 'Try a lower score threshold.'
               : view === 'favorites'
-              ? 'Tap the heart on any wallpaper to keep it close.'
+              ? 'Open a wallpaper to add it to your favorites.'
               : hiddenSeenCount > 0
                 ? `${hiddenSeenCount} seen ${hiddenSeenCount === 1 ? 'wallpaper is' : 'wallpapers are'} hidden.`
                 : view === 'popular'
@@ -1192,57 +1138,6 @@ function App() {
         <span>KonaView is an independent interface.</span>
         <span>Images and metadata are provided by Konachan.</span>
       </footer>
-
-      {selectedPost && (
-        <div className="lightbox" role="dialog" aria-modal="true" aria-label="Wallpaper viewer" onMouseDown={event => {
-          if (event.target === event.currentTarget) closeViewer()
-        }}>
-          <button type="button" className="lightbox-close icon-button" onClick={closeViewer} aria-label="Close viewer"><X /></button>
-          {selectedIndex > 0 && (
-            <button type="button" className="lightbox-nav previous icon-button" onClick={() => setSelectedId(visiblePosts[selectedIndex - 1].id)} aria-label="Previous wallpaper"><ChevronLeft /></button>
-          )}
-          <div className="lightbox-panel">
-            <button type="button" className="lightbox-image-wrap" onClick={closeViewer} aria-label="Close viewer">
-              <img src={selectedPost.sampleUrl || selectedPost.fileUrl} alt={selectedPost.displayTags.join(', ')} draggable="false" />
-            </button>
-            <aside className="lightbox-meta">
-              <div>
-                <p className="eyebrow"><span></span> Wallpaper {selectedPost.id}</p>
-                <h2>{selectedPost.displayTags.slice(0, 3).join(' · ')}</h2>
-                <p className="dimensions">{selectedPost.width} × {selectedPost.height} · {selectedPost.fileExt.toUpperCase()}</p>
-              </div>
-              <dl className="post-details">
-                <div><dt>Author</dt><dd>{selectedPost.author || 'Unknown'}</dd></div>
-                <div><dt>Uploaded</dt><dd>{formatDate(selectedPost.createdAt)}</dd></div>
-                <div><dt>Original size</dt><dd>{formatBytes(selectedPost.fileSize)}</dd></div>
-                {selectedPost.sourceUrl && (
-                  <div>
-                    <dt>Artwork source</dt>
-                    <dd><a href={selectedPost.sourceUrl} target="_blank" rel="noreferrer">{sourceLabel(selectedPost.sourceUrl)} <ExternalLink size={12} /></a></dd>
-                  </div>
-                )}
-              </dl>
-              <div className="tag-list">
-                {selectedPost.displayTags.slice(0, 12).map(tag => (
-                  <button key={tag} type="button" onClick={() => { closeViewer(); searchFor(tag) }}>{tag.replaceAll('_', ' ')}</button>
-                ))}
-              </div>
-              <div className="lightbox-actions">
-                <button type="button" className="primary-action" onClick={() => toggleFavorite(selectedPost)}>
-                  <Heart size={17} fill={favorites.some(item => item.id === selectedPost.id) ? 'currentColor' : 'none'} />
-                  {favorites.some(item => item.id === selectedPost.id) ? 'Saved' : 'Save'}
-                </button>
-                <a href={selectedPost.fileUrl} target="_blank" rel="noreferrer" onClick={() => saveFavorite(selectedPost)}><ArrowDownToLine size={17} /> Original</a>
-                <a href={selectedPost.postUrl} target="_blank" rel="noreferrer"><ExternalLink size={17} /> Konachan</a>
-              </div>
-              <p className="viewer-hint">Use ← → to browse · Esc to close</p>
-            </aside>
-          </div>
-          {selectedIndex < visiblePosts.length - 1 && (
-            <button type="button" className="lightbox-nav next icon-button" onClick={() => setSelectedId(visiblePosts[selectedIndex + 1].id)} aria-label="Next wallpaper"><ChevronRight /></button>
-          )}
-        </div>
-      )}
     </div>
   )
 }
