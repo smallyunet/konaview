@@ -15,13 +15,11 @@ import {
   Minimize2,
   RefreshCw,
   Rows3,
-  Search,
   Shuffle,
   SlidersHorizontal,
   Sparkles,
   Tags,
   Trophy,
-  X,
   ZoomIn,
 } from 'lucide-react'
 
@@ -158,13 +156,6 @@ function positionHoverPreview(event) {
   card.style.setProperty('--hover-preview-origin', origin)
 }
 
-function tagTypeLabel(type) {
-  if (type === 1) return 'Artist'
-  if (type === 3) return 'Series'
-  if (type === 4) return 'Character'
-  return 'Tag'
-}
-
 function getMasonryColumnCount() {
   if (typeof window === 'undefined') return 4
   if (window.matchMedia('(max-width: 420px)').matches) return 1
@@ -203,7 +194,6 @@ function App() {
   const [view, setView] = useState('latest')
   const [aspect, setAspect] = useState('all')
   const [minScores, setMinScores] = useState(initialMinScores)
-  const [query, setQuery] = useState('')
   const [activeQuery, setActiveQuery] = useState('')
   const [postBatches, setPostBatches] = useState([])
   const [favorites, setFavorites] = useState(readFavorites)
@@ -231,9 +221,6 @@ function App() {
   const [rankedTags, setRankedTags] = useState([])
   const [rankedTagsLoading, setRankedTagsLoading] = useState(false)
   const [rankedTagsError, setRankedTagsError] = useState('')
-  const [tagSuggestions, setTagSuggestions] = useState([])
-  const [suggestionsOpen, setSuggestionsOpen] = useState(false)
-  const [activeSuggestion, setActiveSuggestion] = useState(-1)
   const [masonryColumnCount, setMasonryColumnCount] = useState(getMasonryColumnCount)
   const galleryRef = useRef(null)
   const enteredGalleryImages = useRef(new WeakMap())
@@ -546,33 +533,6 @@ function App() {
     setHideSeen(current => !current)
   }
 
-  useEffect(() => {
-    const token = query.trim().split(/\s+/).at(-1) || ''
-    if (token.length < 2) {
-      setTagSuggestions([])
-      setActiveSuggestion(-1)
-      return undefined
-    }
-
-    const controller = new AbortController()
-    const timer = window.setTimeout(async () => {
-      try {
-        const response = await fetch(`${API_BASE}/tags?query=${encodeURIComponent(token)}`, { signal: controller.signal })
-        if (!response.ok) throw new Error(`Request failed with ${response.status}`)
-        const data = await response.json()
-        setTagSuggestions(Array.isArray(data.tags) ? data.tags : [])
-        setActiveSuggestion(-1)
-      } catch (fetchError) {
-        if (fetchError.name !== 'AbortError') setTagSuggestions([])
-      }
-    }, 250)
-
-    return () => {
-      window.clearTimeout(timer)
-      controller.abort()
-    }
-  }, [query])
-
   const toggleFavorite = post => {
     setFavorites(current => current.some(item => item.id === post.id)
       ? current.filter(item => item.id !== post.id)
@@ -586,45 +546,8 @@ function App() {
   }
 
   const searchFor = value => {
-    const nextQuery = value.trim()
-    setQuery(nextQuery)
-    setActiveQuery(nextQuery)
-    setSuggestionsOpen(false)
-    setActiveSuggestion(-1)
-    if (view !== 'latest') setView('latest')
-  }
-
-  const selectSuggestion = name => {
-    const tokens = query.trim().split(/\s+/).filter(Boolean)
-    if (tokens.length === 0) tokens.push(name)
-    else tokens[tokens.length - 1] = name
-    searchFor(tokens.join(' '))
-  }
-
-  const submitSearch = event => {
-    event.preventDefault()
-    if (suggestionsOpen && activeSuggestion >= 0 && tagSuggestions[activeSuggestion]) {
-      selectSuggestion(tagSuggestions[activeSuggestion].name)
-      return
-    }
-    searchFor(query)
-  }
-
-  const handleSearchKeyDown = event => {
-    if (event.key === 'Escape') {
-      setSuggestionsOpen(false)
-      setActiveSuggestion(-1)
-      return
-    }
-    if (tagSuggestions.length === 0 || !suggestionsOpen) return
-    if (event.key === 'ArrowDown') {
-      event.preventDefault()
-      setActiveSuggestion(current => (current + 1) % tagSuggestions.length)
-    }
-    if (event.key === 'ArrowUp') {
-      event.preventDefault()
-      setActiveSuggestion(current => current <= 0 ? tagSuggestions.length - 1 : current - 1)
-    }
+    setActiveQuery(value.trim())
+    setView('latest')
   }
 
   const refreshCurrentView = () => {
@@ -677,56 +600,16 @@ function App() {
           <span>KonaView</span>
         </a>
 
-        <form
-          className="search"
-          onSubmit={submitSearch}
-          onFocus={() => setSuggestionsOpen(true)}
-          onBlur={event => {
-            if (!event.currentTarget.contains(event.relatedTarget)) setSuggestionsOpen(false)
-          }}
-          role="search"
-        >
-          <Search size={18} aria-hidden="true" />
-          <label className="sr-only" htmlFor="search-input">Search characters, series, or artists</label>
-          <input
-            id="search-input"
-            value={query}
-            onChange={event => setQuery(event.target.value)}
-            onKeyDown={handleSearchKeyDown}
-            placeholder="Search characters, series, artists…"
-            autoComplete="off"
-            role="combobox"
-            aria-autocomplete="list"
-            aria-expanded={suggestionsOpen && tagSuggestions.length > 0}
-            aria-controls="tag-suggestions"
-            aria-activedescendant={activeSuggestion >= 0 ? `tag-suggestion-${activeSuggestion}` : undefined}
-          />
-          {query && (
-            <button type="button" className="icon-button compact" onClick={() => { setQuery(''); setActiveQuery(''); setTagSuggestions([]) }} aria-label="Clear search">
-              <X size={16} />
-            </button>
-          )}
-          <kbd>Enter</kbd>
-          {suggestionsOpen && tagSuggestions.length > 0 && (
-            <div className="tag-suggestions" id="tag-suggestions" role="listbox" aria-label="Tag suggestions">
-              {tagSuggestions.map((tag, index) => (
-                <button
-                  type="button"
-                  role="option"
-                  id={`tag-suggestion-${index}`}
-                  aria-selected={activeSuggestion === index}
-                  className={activeSuggestion === index ? 'active' : ''}
-                  key={tag.name}
-                  onMouseEnter={() => setActiveSuggestion(index)}
-                  onClick={() => selectSuggestion(tag.name)}
-                >
-                  <span><strong>{tag.name.replaceAll('_', ' ')}</strong><small>{tagTypeLabel(tag.type)}</small></span>
-                  <span className="suggestion-count">{tag.count.toLocaleString()}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </form>
+        <div className="topbar-counts" role="status" aria-atomic="true">
+          <span className="topbar-count">
+            <Eye size={16} aria-hidden="true" />
+            Seen <span className="count">{seenSet.size.toLocaleString()}</span>
+          </span>
+          <span className="topbar-count">
+            <Heart size={16} aria-hidden="true" />
+            Favorites <span className="count">{favorites.length.toLocaleString()}</span>
+          </span>
+        </div>
 
         <div className="topbar-end">
           <button
@@ -784,10 +667,7 @@ function App() {
                     setRandomKey(current => current + 1)
                     return
                   }
-                  if (item.id === 'popular' || item.id === 'tags') {
-                    setQuery('')
-                    setActiveQuery('')
-                  }
+                  if (item.id === 'popular' || item.id === 'tags') setActiveQuery('')
                   setView(item.id)
                 }}
                 aria-label={item.id === 'random' && view === 'random' ? 'Random, shuffle again' : item.label}
@@ -798,7 +678,6 @@ function App() {
                 {item.id === 'tags' && <Tags size={15} />}
                 {item.id === 'favorites' && <Heart size={15} />}
                 {item.label}
-                {item.id === 'favorites' && favorites.length > 0 && <span className="count">{favorites.length}</span>}
               </button>
             ))}
           </div>
@@ -866,7 +745,6 @@ function App() {
               >
                 <EyeOff size={16} aria-hidden="true" />
                 Hide seen
-                {hideSeen && hiddenSeenCount > 0 && <span className="count">{hiddenSeenCount}</span>}
               </button>
             )}
             {view !== 'tags' && (
@@ -935,7 +813,7 @@ function App() {
           <div className="query-banner">
             <span>Showing results for</span>
             <strong>{activeQuery.replaceAll('_', ' ')}</strong>
-            <button type="button" onClick={() => { setQuery(''); setActiveQuery('') }}>Clear</button>
+            <button type="button" onClick={() => setActiveQuery('')}>Clear</button>
           </div>
         )}
 
